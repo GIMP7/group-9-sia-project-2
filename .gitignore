@@ -10,3 +10,4 @@ npm-debug.*
 *.mobileprovision
 .DS_Store
 .env
+BUILD_PLAN.md
