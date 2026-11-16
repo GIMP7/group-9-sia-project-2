@@ -1,14 +1,26 @@
 import { useCallback, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 
 import Button from '../components/Button';
+import Card from '../components/Card';
+import FadeIn from '../components/FadeIn';
+import Screen from '../components/Screen';
+import SectionLabel from '../components/SectionLabel';
+import Segmented from '../components/Segmented';
 import { clearAll, getTotalSize, listEntries } from '../storage/fileStore';
 import { formatSize } from '../utils/format';
-import { APP_NAME, colors, spacing, fontSize, card } from '../theme';
+import { APP_NAME, fontSize, spacing, useStyles, useTheme } from '../theme';
 import { version } from '../../package.json';
 
+const THEME_OPTIONS = [
+  { value: 'dark', label: 'Dark' },
+  { value: 'light', label: 'Light' },
+  { value: 'system', label: 'System' },
+];
+
 function InfoRow({ label, value }) {
+  const styles = useStyles(makeStyles);
   return (
     <View style={styles.infoRow}>
       <Text style={styles.muted}>{label}</Text>
@@ -18,6 +30,8 @@ function InfoRow({ label, value }) {
 }
 
 export default function AccountScreen() {
+  const styles = useStyles(makeStyles);
+  const { mode, setMode } = useTheme();
   const [totalSize, setTotalSize] = useState(0);
   const [fileCount, setFileCount] = useState(0);
   const [linkCount, setLinkCount] = useState(0);
@@ -61,34 +75,50 @@ export default function AccountScreen() {
   const isEmpty = fileCount === 0 && linkCount === 0;
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.heading}>App info</Text>
-      <View style={styles.card}>
-        <InfoRow label="Name" value={APP_NAME} />
-        <InfoRow label="Version" value={version} />
-      </View>
+    <Screen title="Account" subtitle="Appearance, storage and app info.">
+      <FadeIn delay={60}>
+        <View style={styles.section}>
+          <SectionLabel>Appearance</SectionLabel>
+          <Segmented options={THEME_OPTIONS} value={mode} onChange={setMode} />
+        </View>
+      </FadeIn>
 
-      <Text style={styles.heading}>Storage</Text>
-      <View style={styles.card}>
-        <InfoRow label="Used by files" value={formatSize(totalSize) || '0 B'} />
-        <InfoRow label="Files stored" value={String(fileCount)} />
-        <InfoRow label="Links saved" value={String(linkCount)} />
-      </View>
-      <Text style={styles.muted}>
-        Everything is stored on this device only. Other phones never see your uploads.
-      </Text>
+      <FadeIn delay={110}>
+        <View style={styles.section}>
+          <SectionLabel>Storage</SectionLabel>
+          <Card style={styles.rows}>
+            <InfoRow label="Used by files" value={formatSize(totalSize) || '0 B'} />
+            <InfoRow label="Files stored" value={String(fileCount)} />
+            <InfoRow label="Links saved" value={String(linkCount)} />
+          </Card>
+          <Text style={styles.note}>
+            Everything is stored on this device only. Other phones never see your uploads.
+          </Text>
+        </View>
+      </FadeIn>
 
-      <Button label="Clear all files" variant="danger" onPress={confirmClear} disabled={isEmpty} />
-    </ScrollView>
+      <FadeIn delay={160}>
+        <View style={styles.section}>
+          <SectionLabel>App</SectionLabel>
+          <Card style={styles.rows}>
+            <InfoRow label="Name" value={APP_NAME} />
+            <InfoRow label="Version" value={version} />
+          </Card>
+        </View>
+      </FadeIn>
+
+      <FadeIn delay={210}>
+        <Button label="Clear all files" variant="danger" onPress={confirmClear} disabled={isEmpty} />
+      </FadeIn>
+    </Screen>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.lg, gap: spacing.md },
-  heading: { color: colors.text, fontSize: fontSize.title, fontWeight: '600' },
-  card: { ...card, gap: spacing.sm },
+const makeStyles = (c) => ({
+  section: { gap: spacing.sm, marginTop: spacing.sm },
+  rows: { gap: spacing.md },
   infoRow: { flexDirection: 'row', justifyContent: 'space-between' },
-  value: { color: colors.text, fontSize: fontSize.body },
-  muted: { color: colors.textMuted, fontSize: fontSize.small },
+  value: { color: c.text, fontSize: fontSize.body },
+  muted: { color: c.textMuted, fontSize: fontSize.body },
+  note: { color: c.textFaint, fontSize: fontSize.small },
 });

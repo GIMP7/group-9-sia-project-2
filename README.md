@@ -15,8 +15,9 @@ The original AcadVault (see the Figma screenshot) stores every topic for the who
 - **Presentation:** upload a `.ppt`, `.pptx` or `.pdf` file.
 - **Exercise:** save a Google Forms or Microsoft Forms link with a title, or upload any file.
 - **Files:** see everything grouped by Presentation and Exercise. Open a file (in-app preview, or the share sheet if it can't be previewed), share it, or delete it. Exercise links open the form in the browser or Forms app.
-- **Home:** file counts per group and the most recent uploads.
-- **Account:** app info, storage used, and a clear-all-files button.
+- **Home:** total stored, counts per group, and the most recent uploads.
+- **Account:** dark, light or system appearance switch, storage used, app info, and a clear-all-files button.
+- **Design:** minimal black interface with a white version, plus subtle fade and press animations.
 
 Everything is stored locally on the device. There is no backend and no login.
 
@@ -27,6 +28,7 @@ Everything is stored locally on the device. There is no backend and no login.
 - `expo-document-picker`, `expo-file-system`, `expo-sharing`
 - `@react-native-async-storage/async-storage`
 - `@react-navigation/native` and `@react-navigation/bottom-tabs`
+- `@expo/vector-icons` (tab and button icons)
 
 ## Getting started
 
@@ -44,7 +46,7 @@ Then scan the QR code that appears in the terminal:
 - **iPhone:** scan it with the Camera app, then tap the prompt to open it in Expo Go.
 - **Android:** open Expo Go and use "Scan QR code".
 
-The default home screen should appear on your phone. Saving a file in VS Code updates the app on the phone automatically.
+The app should open on the Home screen. Saving a file in VS Code updates the app on the phone automatically.
 
 ### Troubleshooting
 
@@ -60,17 +62,18 @@ App.js                   navigation (bottom tabs) and app entry
 index.js                 Expo entry file
 app.json                 Expo config
 src/
-  theme.js               colors, spacing, shared styles, app name
+  theme.js               dark and light colors, spacing, theme switching, app name
   screens/
     HomeScreen.js
     UploadScreen.js
     FilesScreen.js
     AccountScreen.js
-  components/
-    Button.js            shared button
+  components/            shared UI pieces: Screen, Card, Button, Badge, Input,
+                         Segmented, IconButton, SectionLabel, FadeIn, PressableScale
   storage/
     fileStore.js         save, list, delete files locally
   utils/
+    entry.js             titles and badge labels for list rows
     format.js            file size and date formatting
     validation.js        file type and Forms link checks
 ```
@@ -81,6 +84,7 @@ src/
 - Presentations must end in `.ppt`, `.pptx` or `.pdf`. Uploading the same file (same name and size) twice in the same section is refused.
 - Exercise links must be `https://` links on `forms.gle`, `docs.google.com/forms`, `forms.office.com`, `forms.microsoft.com` or `forms.cloud.microsoft`.
 - The Home, Files and Account screens reload each time you switch to them.
+- The theme choice (dark, light or system) is saved on the phone. It defaults to dark.
 
 ## Known limits
 
@@ -91,7 +95,7 @@ src/
 
 ## Testing status
 
-Tested on an iPhone 11 (portrait) through Expo Go: uploads, validation, opening files and Google Forms links, delete and clear-all, restart persistence, empty states, and a ~50 MB file.
+Tested on an iPhone 11 (portrait) through Expo Go: uploads, validation, opening files and Google Forms links, delete and clear-all, restart persistence, empty states, and a ~50 MB file. The redesigned (dark/light) interface also looks right on the same phone.
 
 Not yet tested: Android, other screen sizes, and opening a Microsoft Forms link (its validation is tested).
 

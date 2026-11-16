@@ -1,39 +1,37 @@
-import { Pressable, StyleSheet, Text } from 'react-native';
-import { colors, spacing, fontSize } from '../theme';
+import { Text } from 'react-native';
+import PressableScale from './PressableScale';
+import { fontSize, radius, spacing, useStyles } from '../theme';
 
 // variant: 'primary' (default), 'secondary', 'danger'
 export default function Button({ label, onPress, variant = 'primary', disabled = false }) {
+  const styles = useStyles(makeStyles);
+
   return (
-    <Pressable
+    <PressableScale
       onPress={onPress}
       disabled={disabled}
-      style={({ pressed }) => [
-        styles.base,
-        variant === 'secondary' && styles.secondary,
-        variant === 'danger' && styles.danger,
-        (pressed || disabled) && styles.dimmed,
-      ]}
+      style={[styles.base, styles[variant], disabled && styles.disabled]}
     >
-      <Text style={[styles.text, variant === 'secondary' && styles.secondaryText]}>{label}</Text>
-    </Pressable>
+      <Text style={[styles.text, styles[`${variant}Text`]]}>{label}</Text>
+    </PressableScale>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c) => ({
   base: {
-    backgroundColor: colors.accent,
-    paddingVertical: spacing.sm + 2,
+    height: 48,
     paddingHorizontal: spacing.md,
-    borderRadius: 8,
+    borderRadius: radius.md,
     alignItems: 'center',
-  },
-  secondary: {
-    backgroundColor: colors.background,
+    justifyContent: 'center',
     borderWidth: 1,
-    borderColor: colors.border,
   },
-  danger: { backgroundColor: colors.danger },
-  dimmed: { opacity: 0.6 },
-  text: { color: '#fff', fontSize: fontSize.body, fontWeight: '500' },
-  secondaryText: { color: colors.text },
+  primary: { backgroundColor: c.primary, borderColor: c.primary },
+  secondary: { backgroundColor: 'transparent', borderColor: c.border },
+  danger: { backgroundColor: 'transparent', borderColor: c.danger },
+  disabled: { opacity: 0.4 },
+  text: { fontSize: fontSize.body, fontWeight: '600', letterSpacing: 0.2 },
+  primaryText: { color: c.onPrimary },
+  secondaryText: { color: c.text },
+  dangerText: { color: c.danger },
 });

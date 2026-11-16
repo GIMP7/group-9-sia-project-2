@@ -1,12 +1,20 @@
 import { useCallback, useState } from 'react';
-import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { File } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
+import { Ionicons } from '@expo/vector-icons';
 
+import Badge from '../components/Badge';
+import Card from '../components/Card';
+import FadeIn from '../components/FadeIn';
+import IconButton from '../components/IconButton';
+import Screen from '../components/Screen';
+import SectionLabel from '../components/SectionLabel';
 import { GROUPS, deleteEntry, getFileUri, listEntries } from '../storage/fileStore';
+import { entryBadge, entryTitle } from '../utils/entry';
 import { formatDate, formatSize } from '../utils/format';
-import { colors, spacing, fontSize, card } from '../theme';
+import { fontSize, spacing, useStyles, useTheme } from '../theme';
 
 const MIME_TYPES = {
   pdf: 'application/pdf',
@@ -17,6 +25,10 @@ const MIME_TYPES = {
 function mimeFor(name = '') {
   const ext = name.split('.').pop()?.toLowerCase();
   return MIME_TYPES[ext];
+}
+
+function showError(error) {
+  Alert.alert('Something went wrong', String(error?.message ?? error));
 }
 
 // Open the system share sheet for a stored file.
@@ -61,59 +73,66 @@ async function openLink(entry) {
   }
 }
 
-function TextAction({ label, onPress, danger }) {
-  return (
-    <Pressable onPress={onPress} hitSlop={8}>
-      <Text style={[styles.action, danger && { color: colors.danger }]}>{label}</Text>
-    </Pressable>
-  );
-}
-
+// Tap the row to open it. Share (files only) and delete are icon buttons on the right.
 function EntryRow({ entry, onDelete }) {
+  const styles = useStyles(makeStyles);
   const isFile = entry.kind === 'file';
-  const label = isFile ? entry.name : entry.title;
-  const detail = isFile
+  const title = entryTitle(entry);
+  const meta = isFile
     ? `${formatSize(entry.size)} · ${formatDate(entry.addedAt)}`
-    : `Link · ${formatDate(entry.addedAt)}`;
+    : `Forms link · ${formatDate(entry.addedAt)}`;
 
   return (
-    <View style={styles.card}>
-      <Pressable onPress={() => (isFile ? openFile(entry) : openLink(entry))}>
-        <Text style={styles.name}>{label}</Text>
-        <Text style={styles.muted}>{detail}</Text>
-      </Pressable>
-      <View style={styles.actions}>
-        <TextAction
-          label={isFile ? 'Open' : 'Open form'}
-          onPress={() => (isFile ? openFile(entry) : openLink(entry))}
-        />
-        {isFile && <TextAction label="Share" onPress={() => shareFile(entry).catch(showError)} />}
-        <TextAction label="Delete" danger onPress={() => onDelete(entry, label)} />
+    <Card style={styles.row} onPress={() => (isFile ? openFile(entry) : openLink(entry))}>
+      <Badge label={entryBadge(entry)} />
+      <View style={styles.info}>
+        <Text style={styles.name} numberOfLines={1}>
+          {title}
+        </Text>
+        <Text style={styles.meta} numberOfLines={1}>
+          {meta}
+        </Text>
       </View>
-    </View>
+      {isFile && (
+        <IconButton
+          name="share-outline"
+          label={`Share ${title}`}
+          onPress={() => shareFile(entry).catch(showError)}
+        />
+      )}
+      <IconButton
+        name="trash-outline"
+        label={`Delete ${title}`}
+        danger
+        onPress={() => onDelete(entry, title)}
+      />
+    </Card>
   );
-}
-
-function showError(error) {
-  Alert.alert('Something went wrong', String(error?.message ?? error));
 }
 
 function Group({ title, entries, onDelete }) {
+  const styles = useStyles(makeStyles);
   return (
     <View style={styles.group}>
-      <Text style={styles.heading}>
-        {title} ({entries.length})
-      </Text>
+      <SectionLabel>
+        {title} · {entries.length}
+      </SectionLabel>
       {entries.length === 0 ? (
-        <Text style={styles.muted}>Nothing here yet.</Text>
+        <Text style={styles.meta}>Nothing here yet.</Text>
       ) : (
-        entries.map((entry) => <EntryRow key={entry.id} entry={entry} onDelete={onDelete} />)
+        entries.map((entry, index) => (
+          <FadeIn key={entry.id} delay={Math.min(index, 5) * 50}>
+            <EntryRow entry={entry} onDelete={onDelete} />
+          </FadeIn>
+        ))
       )}
     </View>
   );
 }
 
 export default function FilesScreen() {
+  const styles = useStyles(makeStyles);
+  const { colors } = useTheme();
   const [entries, setEntries] = useState([]);
   const [loaded, setLoaded] = useState(false);
 
@@ -147,14 +166,19 @@ export default function FilesScreen() {
     ]);
   };
 
-  if (!loaded) return <View style={styles.container} />;
+  if (!loaded) return <Screen title="Files" />;
 
   if (entries.length === 0) {
     return (
-      <View style={[styles.container, styles.empty]}>
-        <Text style={styles.emptyTitle}>No files yet</Text>
-        <Text style={styles.muted}>Use the Upload tab to add a presentation or exercise.</Text>
-      </View>
+      <Screen title="Files" subtitle="Everything you have stored.">
+        <FadeIn delay={60}>
+          <Card style={styles.empty}>
+            <Ionicons name="folder-open-outline" size={32} color={colors.textFaint} />
+            <Text style={styles.emptyTitle}>No files yet</Text>
+            <Text style={styles.meta}>Use Upload to add a presentation or an exercise.</Text>
+          </Card>
+        </FadeIn>
+      </Screen>
     );
   }
 
@@ -162,23 +186,19 @@ export default function FilesScreen() {
   const exercises = entries.filter((e) => e.group === GROUPS.EXERCISE);
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <Screen title="Files" subtitle="Tap an item to open it.">
       <Group title="Presentations" entries={presentations} onDelete={confirmDelete} />
       <Group title="Exercises" entries={exercises} onDelete={confirmDelete} />
-    </ScrollView>
+    </Screen>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.lg, gap: spacing.xl },
-  empty: { alignItems: 'center', justifyContent: 'center', padding: spacing.lg, gap: spacing.sm },
-  emptyTitle: { color: colors.text, fontSize: fontSize.title, fontWeight: '600' },
-  group: { gap: spacing.sm },
-  heading: { color: colors.text, fontSize: fontSize.title, fontWeight: '600' },
-  card: { ...card, gap: spacing.sm },
-  name: { color: colors.text, fontSize: fontSize.body },
-  muted: { color: colors.textMuted, fontSize: fontSize.small },
-  actions: { flexDirection: 'row', gap: spacing.lg },
-  action: { color: colors.accent, fontSize: fontSize.body },
+const makeStyles = (c) => ({
+  group: { gap: spacing.sm, marginTop: spacing.sm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  info: { flex: 1, gap: 2, marginLeft: spacing.xs },
+  name: { color: c.text, fontSize: fontSize.body, fontWeight: '500' },
+  meta: { color: c.textMuted, fontSize: fontSize.small },
+  empty: { alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xl },
+  emptyTitle: { color: c.text, fontSize: fontSize.large, fontWeight: '600' },
 });

@@ -1,16 +1,25 @@
 import { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Text, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
+import { Ionicons } from '@expo/vector-icons';
 
+import Badge from '../components/Badge';
 import Button from '../components/Button';
+import Card from '../components/Card';
+import Input from '../components/Input';
+import Screen from '../components/Screen';
+import Segmented from '../components/Segmented';
 import { GROUPS, addFile, addLink, isDuplicateFile } from '../storage/fileStore';
+import { entryBadge } from '../utils/entry';
 import { formatSize } from '../utils/format';
 import { isPresentationFile, validateFormsLink } from '../utils/validation';
-import { colors, spacing, fontSize, card } from '../theme';
+import { fontSize, radius, spacing, useStyles, useTheme } from '../theme';
 
 // ---- pick a file, review it, then save it ------------------------------------
 
-function FileSection({ group, pickLabel, validateName, wrongTypeMessage }) {
+function FileSection({ group, pickLabel, hint, validateName, wrongTypeMessage }) {
+  const styles = useStyles(makeStyles);
+  const { colors } = useTheme();
   const [selected, setSelected] = useState(null);
   const [saving, setSaving] = useState(false);
 
@@ -62,36 +71,50 @@ function FileSection({ group, pickLabel, validateName, wrongTypeMessage }) {
     }
   };
 
-  return (
-    <View style={styles.block}>
-      {selected ? (
-        <View style={styles.card}>
-          <Text style={styles.fileName}>{selected.name}</Text>
-          {selected.size != null && <Text style={styles.muted}>{formatSize(selected.size)}</Text>}
-          <View style={styles.row}>
-            <View style={styles.flex}>
-              <Button label="Save" onPress={save} disabled={saving} />
-            </View>
-            <View style={styles.flex}>
-              <Button
-                label="Cancel"
-                variant="secondary"
-                onPress={() => setSelected(null)}
-                disabled={saving}
-              />
-            </View>
+  if (selected) {
+    return (
+      <Card style={styles.selectedCard}>
+        <View style={styles.selectedRow}>
+          <Badge label={entryBadge({ kind: 'file', name: selected.name })} />
+          <View style={styles.flex}>
+            <Text style={styles.fileName} numberOfLines={2}>
+              {selected.name}
+            </Text>
+            {selected.size != null && <Text style={styles.muted}>{formatSize(selected.size)}</Text>}
           </View>
         </View>
-      ) : (
-        <Button label={pickLabel} onPress={pick} />
-      )}
-    </View>
+        <View style={styles.buttonRow}>
+          <View style={styles.flex}>
+            <Button label="Save" onPress={save} disabled={saving} />
+          </View>
+          <View style={styles.flex}>
+            <Button
+              label="Cancel"
+              variant="secondary"
+              onPress={() => setSelected(null)}
+              disabled={saving}
+            />
+          </View>
+        </View>
+      </Card>
+    );
+  }
+
+  return (
+    <Card style={styles.dropzone} onPress={pick}>
+      <View style={styles.dropIcon}>
+        <Ionicons name="add" size={24} color={colors.text} />
+      </View>
+      <Text style={styles.dropLabel}>{pickLabel}</Text>
+      {!!hint && <Text style={styles.muted}>{hint}</Text>}
+    </Card>
   );
 }
 
 // ---- exercise link (Google Forms / Microsoft Forms) --------------------------
 
 function LinkSection() {
+  const styles = useStyles(makeStyles);
   const [title, setTitle] = useState('');
   const [url, setUrl] = useState('');
   const [titleError, setTitleError] = useState('');
@@ -116,31 +139,24 @@ function LinkSection() {
   };
 
   return (
-    <View style={styles.block}>
-      <Text style={styles.label}>Title</Text>
-      <TextInput
-        style={styles.input}
+    <View style={styles.form}>
+      <Input
+        label="Title"
         value={title}
         onChangeText={setTitle}
         placeholder="e.g. Week 3 quiz"
-        placeholderTextColor={colors.textMuted}
+        error={titleError}
       />
-      {!!titleError && <Text style={styles.error}>{titleError}</Text>}
-
-      <Text style={styles.label}>Forms link</Text>
-      <TextInput
-        style={styles.input}
+      <Input
+        label="Forms link"
         value={url}
         onChangeText={setUrl}
         placeholder="https://forms.gle/..."
-        placeholderTextColor={colors.textMuted}
         autoCapitalize="none"
         autoCorrect={false}
         keyboardType="url"
+        error={urlError}
       />
-      {!!urlError && <Text style={styles.error}>{urlError}</Text>}
-
-      <View style={styles.gap} />
       <Button label="Save link" onPress={save} />
     </View>
   );
@@ -148,64 +164,81 @@ function LinkSection() {
 
 // ---- screen ------------------------------------------------------------------
 
+const GROUP_OPTIONS = [
+  { value: 'presentation', label: 'Presentation' },
+  { value: 'exercise', label: 'Exercise' },
+];
+
+const EXERCISE_OPTIONS = [
+  { value: 'link', label: 'Forms link' },
+  { value: 'file', label: 'File' },
+];
+
 export default function UploadScreen() {
+  const styles = useStyles(makeStyles);
+  const [group, setGroup] = useState('presentation');
+  const [exerciseMode, setExerciseMode] = useState('link');
+
+  // Sections stay mounted (just hidden) so a half-filled form survives switching tabs.
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
-      automaticallyAdjustKeyboardInsets
+    <Screen
+      title="Upload"
+      subtitle="Add a presentation or an exercise."
+      scrollProps={{ keyboardShouldPersistTaps: 'handled', automaticallyAdjustKeyboardInsets: true }}
     >
-      <Text style={styles.heading}>Presentation</Text>
-      <Text style={styles.help}>PowerPoint or PDF files only (.ppt, .pptx or .pdf).</Text>
-      <FileSection
-        group={GROUPS.PRESENTATION}
-        pickLabel="Choose presentation"
-        validateName={isPresentationFile}
-        wrongTypeMessage="Only .ppt, .pptx and .pdf files can be uploaded as a presentation."
-      />
+      <Segmented options={GROUP_OPTIONS} value={group} onChange={setGroup} />
 
-      <Text style={[styles.heading, styles.sectionGap]}>Exercise</Text>
-      <Text style={styles.help}>Add a Google Forms or Microsoft Forms link, or upload any file.</Text>
+      <View style={group !== 'presentation' && styles.hidden}>
+        <FileSection
+          group={GROUPS.PRESENTATION}
+          pickLabel="Choose presentation"
+          hint=".ppt, .pptx or .pdf"
+          validateName={isPresentationFile}
+          wrongTypeMessage="Only .ppt, .pptx and .pdf files can be uploaded as a presentation."
+        />
+      </View>
 
-      <Text style={styles.subheading}>Link</Text>
-      <LinkSection />
-
-      <Text style={styles.subheading}>File</Text>
-      <FileSection group={GROUPS.EXERCISE} pickLabel="Choose exercise file" />
-    </ScrollView>
+      <View style={[styles.stack, group !== 'exercise' && styles.hidden]}>
+        <Segmented options={EXERCISE_OPTIONS} value={exerciseMode} onChange={setExerciseMode} />
+        <View style={exerciseMode !== 'link' && styles.hidden}>
+          <LinkSection />
+        </View>
+        <View style={exerciseMode !== 'file' && styles.hidden}>
+          <FileSection
+            group={GROUPS.EXERCISE}
+            pickLabel="Choose exercise file"
+            hint="Any file type"
+          />
+        </View>
+      </View>
+    </Screen>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.lg, paddingBottom: spacing.xl * 2 },
-  heading: { color: colors.text, fontSize: fontSize.title, fontWeight: '600' },
-  subheading: {
-    color: colors.text,
-    fontSize: fontSize.body,
-    fontWeight: '600',
-    marginTop: spacing.md,
+const makeStyles = (c) => ({
+  hidden: { display: 'none' },
+  stack: { gap: spacing.md },
+  flex: { flex: 1, gap: 2 },
+  form: { gap: spacing.md },
+  dropzone: {
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.xl,
+    borderStyle: 'dashed',
   },
-  help: { color: colors.textMuted, fontSize: fontSize.small, marginTop: spacing.xs },
-  sectionGap: { marginTop: spacing.xl },
-  block: { marginTop: spacing.sm },
-  card: { ...card, gap: spacing.xs },
-  fileName: { color: colors.text, fontSize: fontSize.body },
-  muted: { color: colors.textMuted, fontSize: fontSize.small },
-  row: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm },
-  flex: { flex: 1 },
-  label: { color: colors.textMuted, fontSize: fontSize.small, marginTop: spacing.sm },
-  input: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 8,
-    paddingVertical: spacing.sm + 2,
-    paddingHorizontal: spacing.md,
-    marginTop: spacing.xs,
-    color: colors.text,
-    fontSize: fontSize.body,
+  dropIcon: {
+    width: 52,
+    height: 52,
+    borderRadius: radius.pill,
+    backgroundColor: c.surfaceRaised,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.xs,
   },
-  error: { color: colors.danger, fontSize: fontSize.small, marginTop: spacing.xs },
-  gap: { height: spacing.md },
+  dropLabel: { color: c.text, fontSize: fontSize.body, fontWeight: '600' },
+  selectedCard: { gap: spacing.md },
+  selectedRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  fileName: { color: c.text, fontSize: fontSize.body, fontWeight: '500' },
+  buttonRow: { flexDirection: 'row', gap: spacing.sm },
+  muted: { color: c.textMuted, fontSize: fontSize.small },
 });
