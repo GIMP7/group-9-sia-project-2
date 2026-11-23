@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Animated, Easing } from 'react-native';
 
 // Fades and slides its content up slightly when it first appears. `delay` staggers lists.
-export default function FadeIn({ children, delay = 0, style }) {
+export default function FadeIn({ children, delay = 0, style, onLayout }) {
   const progress = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -17,6 +17,7 @@ export default function FadeIn({ children, delay = 0, style }) {
 
   return (
     <Animated.View
+      onLayout={onLayout}
       style={[
         style,
         {

@@ -1,9 +1,12 @@
-import { Ionicons } from '@expo/vector-icons';
+import { View } from 'react-native';
+import { Feather } from '@expo/vector-icons';
 import PressableScale from './PressableScale';
 import { radius, useStyles, useTheme } from '../theme';
 
-// Small round icon button. `name` is an Ionicons name.
-export default function IconButton({ name, onPress, danger = false, label }) {
+// Rounded-square icon button. `name` is a Feather icon name.
+// `dot` shows a red unread marker in the top-right corner (notification bell).
+// `variant="plain"` drops the background (e.g. the eye button in list rows).
+export default function IconButton({ name, onPress, label, dot = false, danger = false, variant = 'filled', size = 40 }) {
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();
 
@@ -14,20 +17,41 @@ export default function IconButton({ name, onPress, danger = false, label }) {
       hitSlop={6}
       accessibilityRole="button"
       accessibilityLabel={label}
-      style={styles.button}
+      style={[
+        styles.button,
+        { width: size, height: size },
+        variant === 'plain' && styles.plain,
+      ]}
     >
-      <Ionicons name={name} size={19} color={danger ? colors.danger : colors.textMuted} />
+      <Feather
+        name={name}
+        size={Math.round(size * 0.45)}
+        color={danger ? colors.danger : variant === 'plain' ? colors.textFaint : colors.text}
+      />
+      {dot && <View style={styles.dot} />}
     </PressableScale>
   );
 }
 
 const makeStyles = (c) => ({
   button: {
-    width: 38,
-    height: 38,
-    borderRadius: radius.pill,
+    borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: c.surfaceRaised,
+    backgroundColor: c.surfaceSunken,
+    borderWidth: 1,
+    borderColor: c.border,
+  },
+  plain: { backgroundColor: 'transparent', borderWidth: 0 },
+  dot: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+    backgroundColor: c.danger,
+    borderWidth: 1.5,
+    borderColor: c.surfaceSunken,
   },
 });

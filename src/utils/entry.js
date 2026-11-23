@@ -1,12 +1,24 @@
-// Small helpers for showing a stored entry (a file or a saved link) in lists.
+// Small helpers for showing a stored entry in lists.
+
+import { getCategory } from '../data/categories';
+import { formatSize } from './format';
 
 export function entryTitle(entry) {
-  return entry.kind === 'file' ? entry.name : entry.title;
+  return entry.name;
 }
 
-// Short label for the badge: the file extension (PPTX, PDF, ...) or FORM for links.
-export function entryBadge(entry) {
-  if (entry.kind === 'link') return 'FORM';
-  const ext = entry.name?.includes('.') ? entry.name.split('.').pop().toUpperCase() : '';
-  return ext && ext.length <= 5 ? ext : 'FILE';
+export function entryCategory(entry) {
+  return getCategory(entry.category);
+}
+
+// "CS 101 • 18.4 MB"
+export function entrySubtitle(entry) {
+  return [entry.course, formatSize(entry.size)].filter(Boolean).join(' • ');
+}
+
+// Search box: matches file name or course tag, case-insensitive.
+export function matchesQuery(entry, query) {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  return entry.name.toLowerCase().includes(q) || (entry.course ?? '').toLowerCase().includes(q);
 }

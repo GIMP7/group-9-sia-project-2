@@ -1,25 +1,30 @@
-# SIA Project 2
+# AcadVault
 
-A mobile app for storing one topic's presentation and exercise files, LMS-style. Built with React Native and Expo.
-
-## About
-
-This is a school assignment: create a mobile app for storage of your presentation file, LMS-style, with an upload for the presentation (your topic only) and an upload for exercises.
-
-The original AcadVault (see the Figma screenshot) stores every topic for the whole class. This version holds only our one topic.
-
-**LMS-style here means:** content storage, upload, and access by topic. There is no grading, user roles, enrollment, or deadlines.
+**Vault for your Learning Materials** — an LMS-connected mobile storage app where students organize their course files. Built with React Native and Expo.
 
 ## Features
 
-- **Presentation:** upload a `.ppt`, `.pptx` or `.pdf` file.
-- **Exercise:** save a Google Forms or Microsoft Forms link with a title, or upload any file.
-- **Files:** see everything grouped by Presentation and Exercise. Open a file (in-app preview, or the share sheet if it can't be previewed), share it, or delete it. Exercise links open the form in the browser or Forms app.
-- **Home:** total stored, counts per group, and the most recent uploads.
-- **Account:** dark, light or system appearance switch, storage used, app info, and a clear-all-files button.
-- **Design:** minimal black interface with a white version, plus subtle fade and press animations.
+- **Home:** student dashboard card (file and format counts, quick Upload), Recent Uploaded cards, and Recent Open Files with an eye button to preview.
+- **Upload:** pick one of 5 formats — **PDF** (.pdf), **PPT** (.ppt/.pptx, up to 250 MB), **Texts** (.txt/.docx), **Pictures** (.png/.jpg) or **Videos** (.mp4/.mov) — then tag it to a course and give it a topic or exercise title. The file picker and the checks follow the selected format.
+- **Files:** search by name or course, filter by format, and browse the files grouped by format. Tap a row to open it; long-press to share or delete it.
+- **Account:** profile and Canvas LMS status, editable student details, app settings and notification toggles, and the recent LMS activity feed. The bell in the header jumps here, and shows a red dot when there is new activity.
 
-Everything is stored locally on the device. There is no backend and no login.
+Uploads update every tab right away. Files are stored on the device (in the app's folder on phones, in the browser's IndexedDB on web). Dark mode is under Account → App Settings. The LMS connection, auto-sync and Wi-Fi-only settings are saved, but no Canvas account is connected yet: they are placeholders until a backend is added.
+
+On first launch the vault is filled with 8 **sample files** so the dashboard isn't empty. Opening one shows a notice. Remove them under Account → Storage → Remove samples.
+
+## Sign in with Google (setup)
+
+The Welcome screen's **Get Started** button signs in with Google; the student's name, email and photo then appear on Home and Account. **Continue as guest** skips sign-in.
+
+1. Go to [Google Cloud Console](https://console.cloud.google.com/) → create a project → **APIs & Services → OAuth consent screen**. Choose *External*, fill in the app name and your email, and add your group's Google accounts as **test users**.
+2. **Credentials → Create credentials → OAuth client ID → Web application.**
+   - Authorized JavaScript origins: `http://localhost:8081`
+   - Authorized redirect URIs: `http://localhost:8081`
+3. Copy `.env.example` to `.env` and paste the client ID after `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID=`.
+4. Restart Expo (`npx expo start --web`).
+
+Google sign-in works in the browser. On phones it needs a development build (`npx expo run:android`) plus iOS/Android client IDs, because Google won't redirect back into Expo Go — use **Continue as guest** in Expo Go.
 
 ## Tech stack
 
@@ -28,7 +33,9 @@ Everything is stored locally on the device. There is no backend and no login.
 - `expo-document-picker`, `expo-file-system`, `expo-sharing`
 - `@react-native-async-storage/async-storage`
 - `@react-navigation/native` and `@react-navigation/bottom-tabs`
-- `@expo/vector-icons` (tab and button icons)
+- `@expo/vector-icons` (Feather icons)
+- `expo-linear-gradient` (dashboard card and logo)
+- `expo-auth-session`, `expo-crypto`, `expo-web-browser` (Google sign-in)
 
 ## Getting started
 
@@ -38,6 +45,7 @@ You need [Node.js](https://nodejs.org) (LTS), Git, and the **Expo Go** app on yo
 git clone https://github.com/GIMP7/group-9-sia-project-2.git
 cd group-9-sia-project-2
 npm install
+npx expo install expo-linear-gradient expo-auth-session expo-crypto expo-web-browser
 npx expo start
 ```
 
