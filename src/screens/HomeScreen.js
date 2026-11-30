@@ -1,135 +1,212 @@
-import { useCallback, useState } from 'react';
-import { Alert, Text, View } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
-import { Ionicons } from '@expo/vector-icons';
+import { Image, Text, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 
 import Badge from '../components/Badge';
 import Button from '../components/Button';
 import Card from '../components/Card';
+import CategoryIcon from '../components/CategoryIcon';
 import FadeIn from '../components/FadeIn';
+import IconButton from '../components/IconButton';
 import Screen from '../components/Screen';
 import SectionLabel from '../components/SectionLabel';
-import { GROUPS, listEntries } from '../storage/fileStore';
-import { entryBadge, entryTitle } from '../utils/entry';
-import { formatDate } from '../utils/format';
-import { APP_NAME, fontSize, spacing, useStyles, useTheme } from '../theme';
+import { formatCount, recentUploads, recentlyOpened, useVault } from '../storage/fileStore';
+import { firstName, initials, useSettings } from '../storage/settingsStore';
+import { entryCategory } from '../utils/entry';
+import { openEntry } from '../utils/fileActions';
+import { formatRelative, plural } from '../utils/format';
+import { fontSize, radius, shadow, spacing, type, useStyles, useTheme } from '../theme';
 
-const RECENT_COUNT = 5;
+// ---- hero ------------------------------------------------------------------------
 
-const GROUP_LABELS = {
-  [GROUPS.PRESENTATION]: 'Presentation',
-  [GROUPS.EXERCISE]: 'Exercise',
-};
-
-function Stat({ label, value }) {
+function DashboardHero({ profile, fileCount, formats, onUpload }) {
   const styles = useStyles(makeStyles);
+  const { colors } = useTheme();
+  const program = profile.program
+    ? [profile.program, profile.year && `Year ${profile.year}`].filter(Boolean).join(' • ')
+    : 'Add your program in Account';
+
   return (
-    <View style={styles.stat}>
-      <Text style={styles.statValue}>{value}</Text>
-      <Text style={styles.statLabel}>{label}</Text>
-    </View>
+    <LinearGradient colors={colors.heroGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
+      <View style={styles.heroTop}>
+        <View style={styles.flex}>
+          <Text style={styles.eyebrow}>Student Dashboard</Text>
+          <Text style={styles.greeting} numberOfLines={1}>
+            Hello, {firstName(profile.name)}
+          </Text>
+          <Text style={styles.program} numberOfLines={1}>
+            {program}
+          </Text>
+        </View>
+        <View style={styles.avatar} accessibilityLabel={`${profile.name} avatar`}>
+          {profile.photo ? (
+            <Image source={{ uri: profile.photo }} style={styles.avatarPhoto} />
+          ) : (
+            <Text style={styles.avatarText}>{initials(profile.name)}</Text>
+          )}
+        </View>
+      </View>
+
+      <View style={styles.heroDivider} />
+
+      <View style={styles.heroBottom}>
+        <Text style={styles.summary}>
+          <Text style={styles.summaryStrong}>{plural(fileCount, 'File')}</Text> stored across{' '}
+          {plural(formats, 'format')}
+        </Text>
+        <Button label="Upload" icon="plus" variant="light" size="sm" onPress={onUpload} />
+      </View>
+    </LinearGradient>
   );
 }
 
+// ---- recent uploaded (2-column cards) ------------------------------------------------
+
+function UploadCard({ entry, onPress }) {
+  const styles = useStyles(makeStyles);
+  const category = entryCategory(entry);
+  return (
+    <Card style={styles.uploadCard} onPress={onPress} accessibilityLabel={`Open ${entry.name}`}>
+      <View style={styles.uploadTop}>
+        <CategoryIcon category={category} size={40} />
+        <Badge label={category.label} category={category} />
+      </View>
+      <Text style={styles.uploadName} numberOfLines={2}>
+        {entry.name}
+      </Text>
+      <View style={styles.uploadFooter}>
+        <Text style={styles.course} numberOfLines={1}>
+          {entry.course}
+        </Text>
+        <Text style={styles.meta}>{formatRelative(entry.addedAt)}</Text>
+      </View>
+    </Card>
+  );
+}
+
+// ---- recent open files (vertical list) ------------------------------------------------
+
+function OpenFileRow({ entry }) {
+  const styles = useStyles(makeStyles);
+  const category = entryCategory(entry);
+  const open = () => openEntry(entry);
+  return (
+    <Card style={styles.openRow} onPress={open} accessibilityLabel={`Open ${entry.name}`}>
+      <CategoryIcon category={category} size={40} />
+      <View style={styles.flex}>
+        <Text style={styles.openName} numberOfLines={1}>
+          {entry.name}
+        </Text>
+        <View style={styles.openMeta}>
+          <Badge label={category.label} category={category} size="sm" />
+          <Text style={styles.meta}>Opened {formatRelative(entry.lastOpenedAt).toLowerCase()}</Text>
+        </View>
+      </View>
+      <IconButton name="eye" variant="plain" size={36} label={`Preview ${entry.name}`} onPress={open} />
+    </Card>
+  );
+}
+
+// ---- screen ----------------------------------------------------------------------------
+
 export default function HomeScreen({ navigation }) {
   const styles = useStyles(makeStyles);
-  const { colors } = useTheme();
-  const [entries, setEntries] = useState([]);
+  const { entries } = useVault();
+  const { profile } = useSettings();
 
-  // Tabs stay mounted, so reload every time this tab comes into view.
-  useFocusEffect(
-    useCallback(() => {
-      let active = true;
-      listEntries()
-        .then((list) => {
-          if (active) setEntries(list);
-        })
-        .catch((error) => Alert.alert('Could not load files', String(error?.message ?? error)));
-      return () => {
-        active = false;
-      };
-    }, [])
-  );
-
-  const presentationCount = entries.filter((e) => e.group === GROUPS.PRESENTATION).length;
-  const exerciseCount = entries.filter((e) => e.group === GROUPS.EXERCISE).length;
-  const recent = entries.slice(0, RECENT_COUNT); // list is already newest first
+  const uploads = recentUploads(entries, 2);
+  const opened = recentlyOpened(entries, 5);
 
   return (
-    <Screen title={APP_NAME} subtitle="Your topic's files, kept on this device.">
-      <FadeIn delay={60}>
-        <Card style={styles.hero}>
-          <Text style={styles.heroLabel}>Stored</Text>
-          <Text style={styles.heroCount}>{entries.length}</Text>
-          <View style={styles.stats}>
-            <Stat label="Presentations" value={presentationCount} />
-            <View style={styles.divider} />
-            <Stat label="Exercises" value={exerciseCount} />
-          </View>
-          <Button label="Upload" onPress={() => navigation.navigate('Upload')} />
-        </Card>
+    <Screen>
+      <FadeIn>
+        <DashboardHero
+          profile={profile}
+          fileCount={entries.length}
+          formats={formatCount(entries)}
+          onUpload={() => navigation.navigate('Upload')}
+        />
       </FadeIn>
 
-      <View style={styles.sectionHeader}>
-        <SectionLabel>Recent</SectionLabel>
-      </View>
-
-      {recent.length === 0 ? (
-        <FadeIn delay={120}>
-          <Text style={styles.empty}>Nothing uploaded yet. Use Upload to add something.</Text>
-        </FadeIn>
-      ) : (
-        recent.map((entry, index) => (
-          <FadeIn key={entry.id} delay={120 + index * 50}>
-            <Card style={styles.row} onPress={() => navigation.navigate('Files')}>
-              <Badge label={entryBadge(entry)} />
-              <View style={styles.info}>
-                <Text style={styles.name} numberOfLines={1}>
-                  {entryTitle(entry)}
-                </Text>
-                <Text style={styles.meta}>
-                  {GROUP_LABELS[entry.group]}
-                  {entry.kind === 'link' ? ' link' : ''} · {formatDate(entry.addedAt)}
-                </Text>
+      <FadeIn delay={60} style={styles.section}>
+        <SectionLabel action="See All" onAction={() => navigation.navigate('Files')}>
+          Recent Uploaded
+        </SectionLabel>
+        {uploads.length === 0 ? (
+          <Card>
+            <Text style={styles.empty}>Nothing uploaded yet. Tap Upload to add your first file.</Text>
+          </Card>
+        ) : (
+          <View style={styles.grid}>
+            {uploads.map((entry) => (
+              <View key={entry.id} style={styles.gridCell}>
+                <UploadCard entry={entry} onPress={() => openEntry(entry)} />
               </View>
-              <Ionicons name="chevron-forward" size={18} color={colors.textFaint} />
-            </Card>
-          </FadeIn>
-        ))
-      )}
+            ))}
+            {uploads.length === 1 && <View style={styles.gridCell} />}
+          </View>
+        )}
+      </FadeIn>
+
+      <FadeIn delay={120} style={styles.section}>
+        <SectionLabel hint="Tap to view">Recent Open Files</SectionLabel>
+        {opened.length === 0 ? (
+          <Card>
+            <Text style={styles.empty}>Files you open will show up here.</Text>
+          </Card>
+        ) : (
+          opened.map((entry) => <OpenFileRow key={entry.id} entry={entry} />)
+        )}
+      </FadeIn>
     </Screen>
   );
 }
 
 const makeStyles = (c) => ({
-  hero: { gap: spacing.md, padding: spacing.lg },
-  heroLabel: {
-    color: c.textFaint,
-    fontSize: fontSize.caption,
-    fontWeight: '600',
-    letterSpacing: 1.2,
-    textTransform: 'uppercase',
+  flex: { flex: 1, minWidth: 0 },
+  section: { gap: spacing.sm + 4, marginTop: spacing.xs },
+
+  hero: { borderRadius: radius.xl, padding: spacing.lg - 2, ...shadow.hero },
+  heroTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  eyebrow: { ...type.eyebrow, color: c.onHeroMuted },
+  greeting: { ...type.heroTitle, color: c.onHero, marginTop: spacing.sm },
+  program: { color: c.onHeroMuted, fontSize: fontSize.body - 1, marginTop: 4 },
+  avatar: {
+    width: 52,
+    height: 52,
+    borderRadius: radius.md,
+    backgroundColor: c.onHeroFaint,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.28)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
   },
-  heroCount: {
-    color: c.text,
-    fontSize: fontSize.display,
-    fontWeight: '700',
-    letterSpacing: -1.5,
-    marginTop: -spacing.sm,
-  },
-  stats: {
+  avatarPhoto: { width: '100%', height: '100%' },
+  avatarText: { color: c.onHero, fontSize: fontSize.large, fontWeight: '800' },
+  heroDivider: { height: 1, backgroundColor: c.onHeroFaint, marginVertical: spacing.md },
+  heroBottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  summary: { flex: 1, color: c.onHeroMuted, fontSize: fontSize.body - 1 },
+  summaryStrong: { color: c.onHero, fontWeight: '800' },
+
+  grid: { flexDirection: 'row', gap: spacing.sm + 4 },
+  gridCell: { flex: 1 },
+  uploadCard: { flex: 1, gap: spacing.sm + 4, paddingBottom: spacing.sm + 4 },
+  uploadTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
+  uploadName: { color: c.text, fontSize: fontSize.body, fontWeight: '800', minHeight: 36, lineHeight: 18 },
+  uploadFooter: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: spacing.sm,
+    justifyContent: 'space-between',
+    gap: spacing.xs,
+    borderTopWidth: 1,
+    borderTopColor: c.divider,
+    paddingTop: spacing.sm + 2,
   },
-  stat: { flex: 1, gap: 2 },
-  statValue: { color: c.text, fontSize: fontSize.large, fontWeight: '600' },
-  statLabel: { color: c.textMuted, fontSize: fontSize.small },
-  divider: { width: 1, alignSelf: 'stretch', backgroundColor: c.border, marginHorizontal: spacing.md },
-  sectionHeader: { marginTop: spacing.sm },
+  course: { flexShrink: 1, color: c.text, fontSize: fontSize.small, fontWeight: '600' },
+  meta: { color: c.textFaint, fontSize: fontSize.small - 0.5 },
+
+  openRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm + 4, paddingVertical: spacing.sm + 4 },
+  openName: { color: c.text, fontSize: fontSize.body, fontWeight: '800' },
+  openMeta: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: 5 },
   empty: { color: c.textMuted, fontSize: fontSize.body },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  info: { flex: 1, gap: 2 },
-  name: { color: c.text, fontSize: fontSize.body, fontWeight: '500' },
-  meta: { color: c.textMuted, fontSize: fontSize.small },
 });

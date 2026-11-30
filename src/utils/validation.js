@@ -1,39 +1,74 @@
-// Input checks used by the Upload screen.
+// Input checks used by the Upload and Account screens.
 
-// ---- presentations ----------------------------------------------------------
+import { fileExtension } from '../data/categories';
+import { formatSize } from './format';
 
-const PRESENTATION_EXTENSIONS = ['.ppt', '.pptx', '.pdf'];
-
-// Checks the file name's extension. (Phones don't always report the type
-// reliably, so the extension is the safer check.)
-export function isPresentationFile(name = '') {
-  const lower = String(name).trim().toLowerCase();
-  return PRESENTATION_EXTENSIONS.some((ext) => lower.endsWith(ext));
+// Checks a picked file against the selected format. The extension is checked
+// rather than the MIME type, because phones don't always report the type reliably.
+// Returns { ok: true } or { ok: false, title, message }.
+export function validatePickedFile(asset, category) {
+  const ext = fileExtension(asset?.name);
+  if (!category.extensions.includes(ext)) {
+    return {
+      ok: false,
+      title: 'Wrong file type',
+      message: `${category.label} uploads accept ${category.extensions.join(', ')} files only.`,
+    };
+  }
+  if (asset.size != null && asset.size > category.maxBytes) {
+    return {
+      ok: false,
+      title: 'File too large',
+      message: `${asset.name} is ${formatSize(asset.size)}. ${category.label} files can be up to ${formatSize(category.maxBytes)}.`,
+    };
+  }
+  return { ok: true };
 }
 
-// ---- exercise links ---------------------------------------------------------
+// Makes the stored name from the title the student typed: trims it, removes
+// characters that aren't allowed in file names, and keeps the original extension
+// ("Trees and Graphs Week 7" + .pptx -> "Trees and Graphs Week 7.pptx").
+// Returns { ok: true, name } or { ok: false, error }.
+export function buildFileTitle(title, originalName) {
+  const ext = fileExtension(originalName);
+  const clean = String(title ?? '').replace(/[\\/:*?"<>|]+/g, '').trim();
+  if (!clean) return { ok: false, error: 'Enter a file title.' };
+  if (clean.length > 120) return { ok: false, error: 'Keep the title under 120 characters.' };
+  const name = ext && !clean.toLowerCase().endsWith(ext) ? `${clean}${ext}` : clean;
+  return { ok: true, name };
+}
 
-const FORMS_HOSTS = [
-  'forms.gle', // Google Forms short links
-  'forms.office.com', // Microsoft Forms
-  'forms.microsoft.com', // Microsoft Forms (older)
-  'forms.cloud.microsoft', // Microsoft Forms (newer domain)
-];
+// Course tag + optional name from Account > My Courses. `courses` is the current
+// list and `editingId` the course being edited, so a tag can't be used twice.
+export function validateCourse({ tag, name }, courses, editingId = null) {
+  const cleanTag = String(tag ?? '').replace(/\s+/g, ' ').trim();
+  const cleanName = String(name ?? '').replace(/\s+/g, ' ').trim();
+  const errors = {};
+  if (!cleanTag) errors.tag = 'Enter a course tag, e.g. IT 301.';
+  else if (cleanTag.length > 20) errors.tag = 'Keep the tag under 20 characters.';
+  else if (courses.some((c) => c.id !== editingId && c.tag.toLowerCase() === cleanTag.toLowerCase())) {
+    errors.tag = `${cleanTag} is already in your courses.`;
+  }
+  if (cleanName.length > 60) errors.name = 'Keep the course name under 60 characters.';
+  return Object.keys(errors).length
+    ? { ok: false, errors }
+    : { ok: true, value: { tag: cleanTag, name: cleanName } };
+}
 
-// Returns { ok: true, url } or { ok: false, error }.
-// Only https links on the hosts above, or docs.google.com/forms..., are accepted.
-export function validateFormsLink(input) {
+export function validateEmail(input) {
   const text = String(input ?? '').trim();
-  if (!text) return { ok: false, error: 'Paste a link to a Google Forms or Microsoft Forms form.' };
+  if (!text) return { ok: false, error: 'Enter your student email.' };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)) return { ok: false, error: 'Enter a valid email address.' };
+  return { ok: true, value: text };
+}
 
-  // https://<host><optional path/query>, no spaces
-  const match = text.match(/^https:\/\/([^/?#\s]+)(\/[^\s]*)?$/i);
-  if (!match) return { ok: false, error: 'Enter a full link starting with https://' };
+export function validateRequired(input, label) {
+  const text = String(input ?? '').trim();
+  return text ? { ok: true, value: text } : { ok: false, error: `Enter your ${label}.` };
+}
 
-  const host = match[1].toLowerCase();
-  const path = match[2] || '/';
-  const isGoogleForm = host === 'docs.google.com' && /^\/forms(\/|\?|#|$)/i.test(path);
-
-  if (FORMS_HOSTS.includes(host) || isGoogleForm) return { ok: true, url: text };
-  return { ok: false, error: 'Only Google Forms and Microsoft Forms links are accepted.' };
+export function validateYear(input) {
+  const year = Number(String(input ?? '').trim());
+  if (!Number.isInteger(year) || year < 1 || year > 6) return { ok: false, error: 'Year must be 1 to 6.' };
+  return { ok: true, value: year };
 }

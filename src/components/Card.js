@@ -1,19 +1,31 @@
 import { View } from 'react-native';
 import PressableScale from './PressableScale';
-import { radius, spacing, useStyles } from '../theme';
+import { radius, shadow, spacing, useStyles } from '../theme';
 
-// Surface with a thin border. Pass onPress to make the whole card tappable.
-export default function Card({ children, style, onPress }) {
+// White surface with a subtle border. Pass onPress to make the whole card tappable.
+export default function Card({ children, style, onPress, onLongPress, accessibilityLabel, onLayout }) {
   const styles = useStyles(makeStyles);
 
-  if (onPress) {
+  if (onPress || onLongPress) {
     return (
-      <PressableScale onPress={onPress} scaleTo={0.985} style={[styles.card, style]}>
+      <PressableScale
+        onPress={onPress}
+        onLongPress={onLongPress}
+        scaleTo={0.985}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+        onLayout={onLayout}
+        style={[styles.card, style]}
+      >
         {children}
       </PressableScale>
     );
   }
-  return <View style={[styles.card, style]}>{children}</View>;
+  return (
+    <View style={[styles.card, style]} onLayout={onLayout}>
+      {children}
+    </View>
+  );
 }
 
 const makeStyles = (c) => ({
@@ -23,5 +35,6 @@ const makeStyles = (c) => ({
     borderWidth: 1,
     borderColor: c.border,
     padding: spacing.md,
+    ...shadow.card,
   },
 });
